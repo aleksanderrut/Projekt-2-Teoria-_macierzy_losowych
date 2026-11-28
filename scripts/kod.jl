@@ -72,6 +72,13 @@ function gen_ham_GOE(L::Int)
     return H
 end
 
+# Generowanie diagonalnego Hamiltonianu losowego D
+function gen_ham_diagonalny(L::Int)
+    E = losuj_punkty(L, 0.0, 1.0)
+    H = Diagonal(E)
+    return H
+end
+
 # Wybór środkowych 85% widma energetycznego
 function wybierz_widmo(E)
     L = length(E)
@@ -144,59 +151,127 @@ function main()
     #     save_data(histogram_z2, "histogram_z_2_N$(N)_bin$(bin_z)")
     # end
 
-    # zad 2 
-    R = 1000 # Liczba realizacji
+    # # zad 2 
+    # R = 1000 # Liczba realizacji
+    # bin_s = 0.05
+    # bin_r = 0.01 
+    # #rozmiary macierzy
+    # #L_values = [2, 3, 4, 7, 10, 80, 200]
+    # L_values = [3, 4, 5, 6, 7, 8, 10, 12, 15, 18, 21, 27, 33, 40, 50, 60, 75, 90, 110, 135, 165, 205, 255, 305, 370, 450, 550, 675, 825, 1000]
+
+    # # do zapisów tablice 
+    # L_r = Int[]
+    # ln_L_r =  Float64[]
+    # r_mean = Float64[] # Srednie r 
+    # R_values = Int[] 
+
+    # for L in L_values
+    #     println("\nObliczenia dla L = ", L)
+    #     #ektory zbierające wyniki ze wszystkich wyloaowaych realizacji
+    #     s_all = Float64[]
+    #     r_all = Float64[]
+
+    #     #Zmijesznei liczby realizacji dal wiekszych macierzy niz 500
+    #     if L > 500
+    #         R = 500
+    #     else
+    #         R = 1000
+    #     end
+
+    #     for realizacja in 1:R
+    #         H = gen_ham_GOE(L)
+    #         E = eigvals(Symmetric(H))
+    #         sort!(E)
+    #         E = wybierz_widmo(E) # Wybór środkowych 85% widma
+
+    #         # Obliczanie odstępów energetycznych s_i = E_{i+1} - E_i 
+    #         s = gen_s(E)
+    #         append!(s_all, s)
+    #         # Obliczanie gap ratio
+    #         if L >= 3 # żeby był choć jedej punkt
+    #             r = gen_r(s)
+    #             append!(r_all, r)
+    #         end
+    #     end
+    #         #Liczenie średdniej
+    #         if L >= 3
+    #             push!(L_r, L)
+    #             push!(ln_L_r, log(L))
+    #             push!(r_mean, mean(r_all))
+    #             push!(R_values, R)
+    #         end
+    #     # s_all ./= mean(s_all) # Normalizacja odstępów po wszystkich realizacji
+
+    #     # histogram_s = gen_histogram(s_all, bin_s)
+    #     # save_data(histogram_s, "histogram_s_GOE_L$(L)_R$(R)_bin$(bin_s)")
+    #     # if L >= 3
+    #     #     histogram_r = gen_histogram(r_all, bin_r)
+    #     #     save_data(histogram_r, "histogram_r_GOE_L$(L)_R$(R)_bin$(bin_r)")
+    #     # end
+    # end
+    # save_data(hcat(L_r, ln_L_r, r_mean, R_values), "r_mean_GOE")
+
+    # zad 3 
+    R = 200 # Liczba realizacji
     bin_s = 0.05
     bin_r = 0.01 
     #rozmiary macierzy
-    #L_values = [2, 3, 4, 7, 10, 80, 200]
-    L_values = [3, 4, 5, 6, 7, 8, 10, 12, 15, 18, 21, 27, 33, 40, 50, 60, 75, 90, 110, 135, 165, 205, 255, 305, 370, 450, 550, 675, 825, 1000]
+    L_values = [20, 50, 100, 500, 1000]
+    eta_values = [1e-6, 2e-6, 5e-6, 1e-5, 2e-5, 5e-5, 1e-4, 2e-4, 5e-4, 1e-3, 2e-3, 5e-3, 1e-2, 2e-2, 5e-2, 1e-1, 2e-1, 5e-1, 1.0]
 
+    # do zapisów tablice 
     L_r = Int[]
+    eta_r = Float64[]
+    ln_eta_r = Float64[]
     r_mean = Float64[] # Srednie r 
+    R_values = Int[] 
 
     for L in L_values
         println("\nObliczenia dla L = ", L)
-        #ektory zbierające wyniki ze wszystkich wyloaowaych realizacji
-        s_all = Float64[]
-        r_all = Float64[]
+        for eta in eta_values
+            #ektory zbierające wyniki ze wszystkich wyloaowaych realizacji
+            s_all = Float64[]
+            r_all = Float64[]
 
-        #Zmijesznei liczby realizacji dal wiekszych macierzy niz 500
-        if L > 500
-            R = 500
-        else
-            R = 1000
-        end
+            for realizacja in 1:R
+                H = gen_ham_GOE(L)
+                D = gen_ham_diagonalny(L)
+                M = (1-eta) * D + eta * H
+                E = eigvals(Symmetric(M))
+                sort!(E)
+                E = wybierz_widmo(E) # Wybór środkowych 85% widma
 
-        for realizacja in 1:R
-            H = gen_ham_GOE(L)
-            E = eigvals(Symmetric(H))
-            sort!(E)
-            E = wybierz_widmo(E) # Wybór środkowych 85% widma
-
-            # Obliczanie odstępów energetycznych s_i = E_{i+1} - E_i 
-            s = gen_s(E)
-            append!(s_all, s)
-            # Obliczanie gap ratio
-            if L >= 3 # żeby był choć jedej punkt
-                r = gen_r(s)
-                append!(r_all, r)
+                # Obliczanie odstępów energetycznych s_i = E_{i+1} - E_i 
+                s = gen_s(E)
+                s ./= mean(s)
+                append!(s_all, s)
+                # Obliczanie gap ratio
+                if L >= 3 # żeby był choć jedej punkt
+                    r = gen_r(s)
+                    append!(r_all, r)
+                end
             end
+
             #Liczenie średdniej
             if L >= 3
                 push!(L_r, L)
+                push!(eta_r, eta)
+                push!(ln_eta_r, log(eta))
                 push!(r_mean, mean(r_all))
+                push!(R_values, R)
+            end
+
+            # robienie histogramów dla L = 500 i kilku wybranych et
+            if L == 500 && eta in [1e-5, 1e-4, 5e-4, 1e-2]
+                histogram_s = gen_histogram(s_all, bin_s)
+                save_data(histogram_s, "histogram_s_mix_L$(L)_eta$(eta)_R$(R)_bin$(bin_s)")
+                histogram_r = gen_histogram(r_all, bin_r)
+                save_data(histogram_r, "histogram_r_mix_L$(L)_eta$(eta)_R$(R)_bin$(bin_r)")
             end
         end
-        # s_all ./= mean(s_all) # Normalizacja odstępów po wszystkich realizacji
-
-        # histogram_s = gen_histogram(s_all, bin_s)
-        # save_data(histogram_s, "histogram_s_GOE_L$(L)_R$(R)_bin$(bin_s)")
-        # if L >= 3
-        #     histogram_r = gen_histogram(r_all, bin_r)
-        #     save_data(histogram_r, "histogram_r_GOE_L$(L)_R$(R)_bin$(bin_r)")
-        # end
+        save_data(hcat(L_r, eta_r, ln_eta_r, r_mean, R_values), "r_mean_mix_GOE")
     end
+
 
 end
 main()
