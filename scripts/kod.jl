@@ -1,208 +1,94 @@
 using Random
 using DelimitedFiles
 using LinearAlgebra
+using Random
+using Statistics
 
-# potencjal Andersona; w_i z zakresu [-W/2, W/2]
-function gen_pot_Anderson(N, W)
-    w = zeros(Float64, N)
-    for i in 1:N
-        w[i] = W * (rand() - 0.5)
-    end
-    return w
+# Losowanie rozkąłd jednostajny
+function losuj_punkty(N::Int, a::Real, b::Real)
+    punkty = a .+ (b - a) .* rand(N)
+    return punkty
 end
 
-# Hamiltoanin 1D jednnocząstkowy
-function gen_H_anderson_1D(L, t, W, PBC::Bool)
-    N = L
-    H = zeros(Float64, N, N)
-    w = gen_pot_Anderson(N, W)
-
-    for i in 1:L
-        H[i, i] = w[i] #potencjał Andersona na każdym węźle
-
-        if i < L
-            H[i, i + 1] = -t
-            H[i + 1, i] = -t
-        end
+# Obliczanie odstępów energetycznych
+function gen_s(E)
+    s = zeros(Float64, length(E) - 1)
+    for i in 1:length(s)
+        s[i] = E[i+1] - E[i]
     end
+    return s
+end
 
-    if PBC == 1 && L > 2
-        H[1, L] = -t
-        H[L, 1] = -t
+# Obliczanie gap ratio
+function gen_r(s)
+    r = zeros(Float64, length(s) - 1)
+    for i in 1:length(r)
+        r[i] = min(s[i], s[i+1]) / max(s[i], s[i+1])
     end
+    return r
+end
 
+# Generowanie znormalizowanego histogramu
+function gen_histogram(dane, bin::Real)
+    N_bin = max(1, ceil(Int, maximum(dane) / bin)) # Liczba przedziałów histogramu
+    s_values = (collect(1:N_bin) .- 0.5) .* bin # Środki przedziałów
+
+    histogram = zeros(Float64, N_bin)
+    for x in dane
+        i = min(floor(Int, x / bin) + 1, N_bin)
+        histogram[i] += 1
+    end
+    histogram ./= length(dane) * bin # noramalizacja
+    return hcat(s_values, histogram)
+end
+
+# Transformacja Boxa-Mullera
+function box_muller(u1::Real, u2::Real)
+    z1 = sqrt(-2 * log(u1)) * cos(2π * u2)
+    z2 = sqrt(-2 * log(u1)) * sin(2π * u2)
+    return z1, z2
+end
+
+# Generowanie znormalizowanego histogramu dla liczb dodatnich i ujemnych
+function gen_histogram_Gauss(dane, bin::Real)
+    i_min = floor(Int, minimum(dane) / bin)
+    i_max = floor(Int, maximum(dane) / bin)
+    N_bin = i_max - i_min + 1 # Liczba przedziałów histogramu
+    z_values = (collect(i_min:i_max) .+ 0.5) .* bin # Środki przedziałów
+
+    histogram = zeros(Float64, N_bin)
+    for x in dane
+        i = floor(Int, x / bin) - i_min + 1
+        histogram[i] += 1
+    end
+    histogram ./= length(dane) * bin # Normalizacja
+    return hcat(z_values, histogram)
+end
+
+# Generowanie Hamiltonianu GOE
+function gen_ham_GOE(L::Int)
+    H = randn(L, L)
+    H = (H + H') / 2
     return H
 end
 
-# zwraca numerr wezła w przypadku 2D
-function site_number_2D(x, y, Lx)
-    return x + (y - 1) * Lx
-end
-
-# Hamiltoanin 2D jednnocząstkowy
-function gen_H_anderson_2D(Lx, Ly, t, W, PBC::Bool)
-    N = Lx * Ly
-    H = zeros(Float64, N, N)
-    w = gen_pot_Anderson(N, W)
-
-    for y in 1:Ly
-        for x in 1:Lx
-            i = site_number_2D(x, y, Lx)
-            # potencjał Andersona na każdym węźle
-            H[i, i] = w[i]
-
-        # przeskok w kierunku x
-        if x < Lx
-            j = site_number_2D(x + 1, y, Lx)
-            H[i, j] = -t
-            H[j, i] = -t
-        elseif PBC == 1 && Lx > 2
-            j = site_number_2D(1, y, Lx)
-            H[i, j] = -t
-            H[j, i] = -t
-        end
-
-        # przeskok w kierunku y
-        if y < Ly
-            j = site_number_2D(x, y + 1, Lx)
-            H[i, j] = -t
-            H[j, i] = -t
-        elseif PBC == 1 && Ly > 2
-            j = site_number_2D(x, 1, Lx)
-            H[i, j] = -t
-            H[j, i] = -t
-        end
-        end
+# Wybór środkowych 85% widma energetycznego
+function wybierz_widmo(E)
+    L = length(E)
+    if L == 2
+        return E
     end
-    return H
-end
-
-# zwraca numerr wezła w przypadku 3D
-function site_number_3D(x, y, z, Lx, Ly)
-    return x + (y - 1) * Lx + (z - 1) * Lx * Ly
-end
-
-# Hamiltoanin 3D jednnocząstkowy
-function gen_H_anderson_3D(Lx, Ly, Lz, t, W, PBC::Bool)
-    N = Lx * Ly * Lz
-    H = zeros(Float64, N, N)
-    w = gen_pot_Anderson(N, W)
-
-    for z in 1:Lz
-    for y in 1:Ly
-        for x in 1:Lx
-            i = site_number_3D(x, y, z, Lx, Ly)
-            H[i, i] = w[i] # potencjal Andersona
-
-            # przeskol w kierunku x
-            if x < Lx
-                j = site_number_3D(x + 1, y, z, Lx, Ly)
-                H[i, j] = -t
-                H[j, i] = -t
-            elseif PBC == 1 && Lx > 2
-                j = site_number_3D(1, y, z, Lx, Ly)
-                H[i, j] = -t
-                H[j, i] = -t
-            end
-
-            # przeskok w kierunku y
-            if y < Ly
-                j = site_number_3D(x, y + 1, z, Lx, Ly)
-                H[i, j] = -t
-                H[j, i] = -t
-
-            elseif PBC == 1 && Ly > 2
-                j = site_number_3D(x, 1, z, Lx, Ly)
-                H[i, j] = -t
-                H[j, i] = -t
-            end
-
-            # przeskok w kierunku z
-            if z < Lz
-                j = site_number_3D(x, y, z + 1, Lx, Ly)
-                H[i, j] = -t
-                H[j, i] = -t
-            elseif PBC == 1 && Lz > 2
-                j = site_number_3D(x, y, 1, Lx, Ly)
-                H[i, j] = -t
-                H[j, i] = -t
-
-            end
-        end
-    end
-    end
-    return H
-end
-
-# Liczenie wspołczynników Lapunowa dla całego wektora długości łańcucha
-function gamma_rekurencja(w, E, t, L_values)
-    k = acos(complex(-E / (2*t)))
-    psi0 = exp(im * k)
-    psi1 = 1.0 + 0im
-
-    suma_log = 0.0
-    gamma = zeros(length(L_values))
-    indeks = 1
-    for l in 1:maximum(L_values)
-        # Rekurencja
-        psi2 = (w[l] - E)/t * psi1 - psi0
-        norma = sqrt(abs2(psi2) + abs2(psi1))
-        suma_log += log(norma)
-
-        psi0 = psi1 / norma
-        psi1 = psi2 / norma
-
-        # Zapis gamma dla wybranych długości L
-        if l == L_values[indeks]
-            gamma[indeks] = suma_log / l
-            indeks += 1
-        end
-    end
-
-    return gamma
-end
-
-# Hamiltoanin model Aubry'ego-Andre 1D jednnocząstkowy
-function gen_H_aubry_andre_1D(L, t, λ, PBC::Bool)
-    N = L
-    H = zeros(Float64, N, N)
-    β = (sqrt(5) - 1) / 2 
-    for i in 1:L
-        H[i, i] = λ * cos(2*π*β*i) # potencjał Aubry'ego-Andre
-
-        if i < L
-            H[i, i + 1] = -t
-            H[i + 1, i] = -t
-        end
-    end
-
-    if PBC == 1 && L > 2
-        H[1, L] = -t
-        H[L, 1] = -t
-    end
-
-    return H
+    N_srodek = max(3, floor(Int, 0.85 * L))
+    i_min = (L - N_srodek) ÷ 2 + 1
+    i_max = i_min + N_srodek - 1
+    return E[i_min:i_max]
 end
 
 # Zapis do pliku .data
-function save_data(data, filename, W, PBC; seed=nothing, L_x=nothing, L_y=nothing, L_z=nothing)
-    folder = raw"C:\Users\aleks\Desktop\PWR\Kwantowe układy wielu cząstek z elementami kwantowej fizyki statystycznej\Projekt 1 Lokalizacja Andersona\data"
-    filename_full = "$(filename)_W$(W)_PBC$(PBC)"
-    if L_x !== nothing
-        filename_full *= "_Lx$(L_x)"
-    end
-    if L_y !== nothing
-        filename_full *= "_Ly$(L_y)"
-    end
-    if L_z !== nothing
-        filename_full *= "_Lz$(L_z)"
-    end
-    if seed !== nothing
-        filename_full *= "_seed$(seed)"
-    end
-    filename_full *= ".data"
-    filepath = joinpath(folder, filename_full)
-
+function save_data(data, filename)
+    folder = raw"C:\Users\aleks\Desktop\PWR\Kwantowe układy wielu cząstek z elementami kwantowej fizyki statystycznej\Projekt 2 Teoria macierzy losowych\data"
+    filename *= ".data"
+    filepath = joinpath(folder, filename)
     writedlm(filepath, data)
     println("Zapisano do pliku:")
     println(filepath)
@@ -210,288 +96,107 @@ end
 
 ####################################################################################################################
 function main()
-        ### ZAD 1
-        # seed = 1234
-        # Random.seed!(seed) #losowe ale zawsze takie same póki jest takie same ziarno
-        # L_x = 2500
-        # L_y = 50
-        # L_z = 3
-        # t = 1.0
-        # W = 0.5
-        # PBC = false
+    # # zad 1
+    # N_values = [100, 1000, 10000, 100000, 1000000]
+    # bin_s = 0.05 # stała szerokość binu
+    # bin_r = 0.01 # stała szerokość binu
 
-        # H1 = gen_H_anderson_1D(L_x, t, W, PBC)
-        # # H2 = gen_H_anderson_2D(L_x, L_y, t, W, PBC)
-        # # H3 = gen_H_anderson_3D(L_x, L_y, L_z, t, W, PBC)
-        # # save_data(H2, "Hamiltonian_2D", W, PBC; seed, L_x, L_y)
+    # for N in N_values
+    #     println("\nObliczenia dla N = ", N)
+    #     Random.seed!()
 
-        # ED = eigen(Symmetric(H1))
-        # eigenvalues = ED.values
-        # eigenvectors = ED.vectors
-        # save_data(eigenvalues, "eigenvalues_1D", W, PBC; seed, L_x)
-        # save_data(eigenvectors, "eigenvectors_1D", W, PBC; seed, L_x)
+    #     E = losuj_punkty(N, 0.0, 100.0) # Losowanie poziomów energetycznych
+    #     sort!(E) # Sortowanie poziomów w kolejności rosnącej
 
-    ### ZAD 2
-    L_x = 1000
-    t = 1.0
-    W = 1.0
-    PBC = true
-    R = 500
+    #     s = gen_s(E) # Obliczanie znormalizowanych odstępów
+    #     s ./= mean(s) # normalizazacja
+    #     r = gen_r(s) # Obliczanie gap ratio
 
-    rd = RandomDevice()
-    eigenvalues_R = zeros(Float64, L_x, R)
-    IPR_R = zeros(Float64, L_x, R)
+    #     histogram_s = gen_histogram(s, bin_s)
+    #     save_data(histogram_s, "histogram_s_N$(N)_bin$(bin_s)")
+    #     histogram_r = gen_histogram(r, bin_r)
+    #     save_data(histogram_r, "hist_histogram_uniform_N$(N)_bin$(bin_r)")
+    # end
 
-    # Pętla po realizacjach nieporządku
-    for r in 1:R
-        println("Realizacja $r / $R")
+    # # zad 1.5
+    # N_values = [100, 1000, 10000, 100000, 1000000, 10000000]
+    # bin_z = 0.05
+    # for N in N_values
+    #     println("\nObliczenia dla N = ", N)
+    #     u1 = losuj_punkty(N, 0.0, 1.0)
+    #     u2 = losuj_punkty(N, 0.0, 1.0)
+    #     z1 = zeros(Float64, N)
+    #     z2 = zeros(Float64, N)
 
-        seed = rand(rd, UInt64)
-        Random.seed!(seed)
+    #     # pętla z transforamcją Boxa_Mullera
+    #     for i in 1:N
+    #         while u1[i] == 0.0
+    #             u1[i] = rand()
+    #         end
+    #         while u2[i] == 0.0
+    #             u2[i] = rand()
+    #         end
+    #         z1[i], z2[i] = box_muller(u1[i], u2[i])
+    #     end
+    #     histogram_z1 = gen_histogram_Gauss(z1, bin_z)
+    #     save_data(histogram_z1, "histogram_z_1_N$(N)_bin$(bin_z)")
+    #     histogram_z2 = gen_histogram_Gauss(z2, bin_z)
+    #     save_data(histogram_z2, "histogram_z_2_N$(N)_bin$(bin_z)")
+    # end
 
-        H1 = gen_H_anderson_1D(L_x, t, W, PBC)
-        ED = eigen(Symmetric(H1))
+    # zad 2 
+    R = 1000 # Liczba realizacji
+    bin_s = 0.05
+    bin_r = 0.01 
+    #rozmiary macierzy
+    #L_values = [2, 3, 4, 7, 10, 80, 200]
+    L_values = [3, 4, 5, 6, 7, 8, 10, 12, 15, 18, 21, 27, 33, 40, 50, 60, 75, 90, 110, 135, 165, 205, 255, 305, 370, 450, 550, 675, 825, 1000]
 
-        eigenvalues = ED.values
-        eigenvectors = ED.vectors
+    L_r = Int[]
+    r_mean = Float64[] # Srednie r 
 
-        # IPR dla wszystkich wektorów własnych, każda kolumna macierzy to jeden wektor własny
-        IPR = vec(sum(abs2.(eigenvectors).^2, dims=1)) # dims -> oznacza sumowanie po wierszach, osobno dla każdej kolumny
+    for L in L_values
+        println("\nObliczenia dla L = ", L)
+        #ektory zbierające wyniki ze wszystkich wyloaowaych realizacji
+        s_all = Float64[]
+        r_all = Float64[]
 
-        eigenvalues_R[:, r] = eigenvalues 
-        IPR_R[:, r] = IPR
-    end
-
-    # Uśrednianie po realizacjach
-    eigenvalues_mean = vec(sum(eigenvalues_R, dims=2)) / R # dims=2 oznacza sumowanie po każdej kolumie, osbno dla każdego wiersza 
-    IPR_mean = vec(sum(IPR_R, dims=2)) / R
-
-    # Zapis średnich: energia, IPR
-    #IPR_mean_od_E = hcat(eigenvalues_mean, IPR_mean)
-    #save_data(IPR_mean_od_E, "IPR_mean_1D_R$(R)",W, PBC; L_x)
-
-    # Binowanie
-    delta_E = 0.05
-    E_min = -5
-    E_max = 5
-    N_binow = round(Int, (E_max - E_min) / delta_E)
-
-    IPR_suma = zeros(N_binow)
-    liczba_stanow = zeros(Int, N_binow)
-
-    # Przypisywanie IPR do odpowiednich koszyków ze względu na średnią wartość enrgi przypisaną do IPR'ów
-    for i in eachindex(eigenvalues_mean)
-        E = eigenvalues_mean[i]
-        IPR = IPR_mean[i]
-        numer_binu = floor(Int, (E - E_min) / delta_E) + 1
-        IPR_suma[numer_binu] += IPR
-        liczba_stanow[numer_binu] += 1
-    end
-
-    energie_binow = zeros(N_binow)
-    IPR_bin = zeros(N_binow)
-    for i in 1:N_binow
-        energie_binow[i] = E_min + (i - 1/2) * delta_E # śreodek koszyka
-        if liczba_stanow[i] > 0
-            IPR_bin[i] = IPR_suma[i] / liczba_stanow[i]
+        #Zmijesznei liczby realizacji dal wiekszych macierzy niz 500
+        if L > 500
+            R = 500
+        else
+            R = 1000
         end
+
+        for realizacja in 1:R
+            H = gen_ham_GOE(L)
+            E = eigvals(Symmetric(H))
+            sort!(E)
+            E = wybierz_widmo(E) # Wybór środkowych 85% widma
+
+            # Obliczanie odstępów energetycznych s_i = E_{i+1} - E_i 
+            s = gen_s(E)
+            append!(s_all, s)
+            # Obliczanie gap ratio
+            if L >= 3 # żeby był choć jedej punkt
+                r = gen_r(s)
+                append!(r_all, r)
+            end
+            #Liczenie średdniej
+            if L >= 3
+                push!(L_r, L)
+                push!(r_mean, mean(r_all))
+            end
+        end
+        # s_all ./= mean(s_all) # Normalizacja odstępów po wszystkich realizacji
+
+        # histogram_s = gen_histogram(s_all, bin_s)
+        # save_data(histogram_s, "histogram_s_GOE_L$(L)_R$(R)_bin$(bin_s)")
+        # if L >= 3
+        #     histogram_r = gen_histogram(r_all, bin_r)
+        #     save_data(histogram_r, "histogram_r_GOE_L$(L)_R$(R)_bin$(bin_r)")
+        # end
     end
-
-    IPR_data = hcat( energie_binow, IPR_bin, liczba_stanow)
-    save_data(IPR_data, "IPR_1D_R$(R)", W, PBC; L_x)
-
-    # ### ZAD 3
-    # L_x = 10
-    # L_y = 10
-    # L_z = 10
-    # t = 1.0
-    # PBC = true
-    # R = 100
-
-    # W_values = 1.0:0.2:20.0
-    # N_W = length(W_values)
-
-    # N = L_x * L_y * L_z
-    # delta_E = 0.1
-    # E_min = -16.0
-    # E_max = 16.0
-    # N_binow = round(Int, (E_max - E_min) / delta_E)
-
-    # energie_binow = zeros(N_binow)
-    # for i in 1:N_binow
-    #     energie_binow[i] = E_min + (i - 0.5) * delta_E
-    # end
-
-    # #Wiersze -> W; kolumny -> biny energetyczne
-    # IPR_matrix = fill(NaN, N_W, N_binow)
-    # liczba_stanow_matrix = zeros(Int, N_W, N_binow)
-
-    # rd = RandomDevice()
-    # for (w_idx, W) in enumerate(W_values)
-    #     println("Aktualnie liczone W=$W ($w_idx / $N_W)")
-
-    #     IPR_suma = zeros(N_binow)
-    #     liczba_stanow = zeros(Int, N_binow)
-
-    #     #Pętla po realizacjach nieporządku
-    #     for r in 1:R
-    #         seed = rand(rd, UInt64)
-    #         Random.seed!(seed)
-    #         H3 = gen_H_anderson_3D(L_x, L_y, L_z, t, W, PBC)
-    #         ED = eigen(Symmetric(H3))
-    #         eigenvalues = ED.values
-    #         eigenvectors = ED.vectors
-
-    #         #IPR dla wszystkich wektorów własnych
-    #         IPR = vec(sum(abs2.(eigenvectors).^2, dims=1))
-
-    #         #binowanie osobno dla każdej realizacji
-    #         for i in eachindex(eigenvalues)
-    #             E = eigenvalues[i]
-    #             ipr = IPR[i]
-    #             numer_binu = floor(Int, (E - E_min) / delta_E) + 1
-
-    #             if 1 <= numer_binu <= N_binow && E_min <= E < E_max
-    #                 IPR_suma[numer_binu] += ipr
-    #                 liczba_stanow[numer_binu] += 1
-    #             end
-    #         end
-    #     end
-
-    #     # Uśrednianie po wszystkich stanach i realizacjach!!!!!!!!
-    #     for i in 1:N_binow
-    #         if liczba_stanow[i] > 0
-    #             IPR_matrix[w_idx, i] = IPR_suma[i] / liczba_stanow[i]
-    #         end
-    #         liczba_stanow_matrix[w_idx, i] = liczba_stanow[i]
-    #     end
-    # end
-    # save_data(IPR_matrix, "IPR_matrix_3D_R$(R)", 0, PBC; L_x, L_y, L_z)
-
-    # ### zad 5 od L
-    # t = 1.0
-    # #E_values = [-3.0,-2.0,-1.0, 0.0, 1.0, 2.0, 3.0]
-    # E_values = vcat(-3.0:0.05:3.0)
-    # W = 2.0
-    # PBC = false
-    # R = 100
-
-    # #L_values = vcat(1, 10:10:1000, 1100:100:10000, 11000:1000:1000000, 1100000:100000:10000000)
-    # L_values = [100000]
-    # L_max = maximum(L_values)
-    # gamma_R = zeros(length(L_values), R)
-
-    # for E in E_values
-    #     gamma_R = zeros(length(L_values), R)
-
-    #     # Pętla po realizacjach nieporządku
-    #     for r in 1:R
-    #         rd = RandomDevice()
-    #         seed = rand(rd, UInt64)
-    #         Random.seed!(seed)
-    #         w = gen_pot_Anderson(L_max, W) 
-    #         println("w[1] = $(w[1])")#sprawdzałem czy serio loswe
-    #         gamma_R[:, r] = gamma_rekurencja(w, E, t, L_values)
-    #     end
-
-    #     gamma_mean = vec(sum(gamma_R, dims=2)) / R # Uśrednianie po realizacjach
-    #     gamma_data = hcat(L_values, gamma_mean) # Pierwsza kolumna: L, druga kolumna: gamma
-    #     save_data(gamma_data, "gamma_1D_E$(E)_R$(R)", W, PBC; L_x=L_max) # Zapis wyników
-    # end 
-
-    # ### zad 5 od E
-    # t = 1.0
-    # E_values = -2.0:0.02:2.0
-    # W = 5.0
-    # PBC = false
-    # R = 100
-
-    # L_values = [100000]
-    # L_max = maximum(L_values)
-    # gamma_mean_values = zeros(length(E_values))
-    # for (i, E) in enumerate(E_values)
-    #     gamma_R = zeros(R)
-    #     # Pętla po realizacjach nieporządku
-    #     for r in 1:R
-    #         rd = RandomDevice()
-    #         seed = rand(rd, UInt64)
-    #         Random.seed!(seed)
-    #         w = gen_pot_Anderson(L_max, W)
-    #         #println("w[1] = $(w[1])")#sprawdzałem czy serio loswe
-    #         gamma_R[r] = gamma_rekurencja(w, E, t, L_values)[1]
-    #     end
-    #     gamma_mean_values[i] = sum(gamma_R) / R # uśrednianie po realizacjach
-    #     println("E=$E, gamma=$(gamma_mean_values[i])")
-    # end
-    # gamma_data = hcat(collect(E_values), gamma_mean_values) # Pierwsza kolumna: E, druga kolumna: średnie gamma
-    # save_data(gamma_data, "gamma_vs_E_R$(R)", W, PBC; L_x=L_max) 
-    
-
-    # ### zad 5 od W 
-    # t = 1.0 
-    # E_values = [0.0, 1.0, 1.5]
-    # W_values = 0.1:0.02:10.0
-    # PBC = false
-    # R = 100
-
-    # L_values = [100000]
-    # L_max = maximum(L_values)
-    # for E in E_values
-    #     gamma_mean_values = zeros(length(W_values))
-    #     for (i, W) in enumerate(W_values)
-    #         gamma_R = zeros(R)
-    #         # Pętla po realizacjach nieporządku
-    #         for r in 1:R
-    #             rd = RandomDevice()
-    #             seed = rand(rd, UInt64)
-    #             Random.seed!(seed)
-    #             w = gen_pot_Anderson(L_max, W)
-    #             gamma_R[r] = gamma_rekurencja(w, E, t, L_values)[1]
-    #         end
-    #         gamma_mean_values[i] = sum(gamma_R) / R # Uśrednianie po realizacjach
-    #         println("W=$W, gamma=$(gamma_mean_values[i])")
-    #     end
-    #     gamma_data = hcat(collect(W_values), gamma_mean_values) # Pierwsza kolumna: W, druga kolumna: średnie gamma
-    #     save_data(gamma_data, "gamma_vs_W_E$(E)_R$(R)", "0.1-10.0", PBC; L_x=L_max)
-    #     end
-
-    ### ZAD 6
-    # L_values = [377, 610, 987, 1597, 2584]
-    # t = 1.0
-    # λ_values = 0.0:0.1:8.0
-    # PBC = true
-    # for L_x in L_values
-    #     println("Aktualnie liczone L=$L_x")
-    #     IPR_mean = zeros(length(λ_values))
-    #     sigma_rel = zeros(length(λ_values))
-    #     # Środkowa część widma: 0.35L-0.65L 
-    #     indeks_min = ceil(Int, 0.35 * L_x)
-    #     indeks_max = floor(Int, 0.65 * L_x)
-
-    #     for (i, λ) in enumerate(λ_values)
-    #         # H_aa = gen_H_aubry_andre_1D(L_x, t, λ, PBC)
-    #         # ED = eigen(Symmetric(H_aa))
-        
-    #         W = λ
-    #         PBC = true
-    #         H1 = gen_H_anderson_1D(L_x, t, W, PBC)
-    #         ED = eigen(Symmetric(H1))
-
-    #         #eigenvalues = ED.values
-    #         eigenvectors = ED.vectors
-
-    #         # IPR dla wszystkich wektorów własnych, każda kolumna macierzy to jeden wektor własny
-    #         IPR = vec(sum(abs2.(eigenvectors).^2, dims=1)) # dims -> oznacza sumowanie po wierszach, osobno dla każdej kolumny
-    #         #Liczenie średniej IPR i sigma_rel dla środkowej części widma
-    #         IPR_srodek = IPR[indeks_min:indeks_max]
-    #         IPR_mean[i] = sum(IPR_srodek) / length(IPR_srodek)
-    #         IPR2_mean = sum(IPR_srodek.^2) / length(IPR_srodek)
-    #         sigma_rel[i] = (IPR2_mean - IPR_mean[i]^2) / IPR_mean[i]^2
-    #     end
-    #     IPR_aa_data = hcat(λ_values, IPR_mean, sigma_rel)
-    #     #save_data(IPR_aa_data, "IPR_sigma_rel_AA", "lambda_0.2-4.0", PBC; L_x=L_x)
-    #     save_data(IPR_aa_data, "IPR_sigma_anderson", "w_0.2-4.0", PBC; L_x=L_x)
-    # end
 
 end
 main()
