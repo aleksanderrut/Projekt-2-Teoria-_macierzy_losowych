@@ -20,7 +20,7 @@ FOLDER_WYKRESY.mkdir(parents=True, exist_ok=True)
 # =============================================================================
 
 # Zakres osi
-X_LIM = (10, 5000)
+X_LIM = (8, 2000)
 Y_LIM = None           # np. (1, 10), None = automatyczny
 
 # Dodatkowe ticki na osi X
@@ -115,7 +115,7 @@ ax.plot(
 # =============================================================================
 
 ax.set_xscale("log")
-ax.set_yscale("log")
+#ax.set_yscale("log")
 
 # Zakresy osi
 ax.set_xlim(X_LIM)

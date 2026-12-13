@@ -316,106 +316,107 @@ function main()
     #     save_data(hcat(L_r, eta_r, ln_eta_r, r_mean, R_values), "r_mean_mix_GOE")
     # end
 
-    # zad 4
-    R = 200 # Liczba realizacji
-    #rozmiary macierzy
-    #L_values = [20, 50, 100, 500, 1000]
-    L_values = [5, 7, 10, 15, 20, 30, 50, 70, 100, 150, 200, 300, 400, 500, 700, 1000]
-    #eta_values = [1e-6, 2e-6, 5e-6, 1e-5, 2e-5, 5e-5, 1e-4, 2e-4, 5e-4, 1e-3, 2e-3, 5e-3, 1e-2, 2e-2, 5e-2, 1e-1, 2e-1, 5e-1, 1.0]
-    eta_values = [1.0]
-
-    # do zapisów tablice 
-    L_r = Int[]
-    eta_r = Float64[]
-    ln_eta_r = Float64[]
-    PR_mean = Float64[]
-    IPR_mean = Float64[]
-    R_values = Int[] 
-
-    for L in L_values
-        println("\nObliczenia dla L = ", L)
-        for eta in eta_values
-            println("\nObliczenia dla eta = ", eta)
-            #ektory zbierające wyniki ze wszystkich wyloaowaych realizacji
-            PR_all = Float64[]
-            IPR_all = Float64[]
-
-            for realizacja in 1:R
-                println("\nObliczenia dla R = ", realizacja)
-                H = gen_ham_GOE(L)
-                D = gen_ham_diagonalny(L)
-                M = (1-eta) * D + eta * H
-                
-                wynik = eigen(Symmetric(M))
-                E = wynik.values
-                sort!(E)
-                wektory = wynik.vectors
-                E = wybierz_widmo(E, 0.8) # Wybór środkowych 80% widma do statystyki poziomów
-
-                # Liczenie PR dla środkowych 80% widma
-                PR = gen_PR(wektory, 0.8)
-                IPR = 1.0 ./ PR
-                append!(PR_all, PR)
-                append!(IPR_all, IPR)
-            end
-
-            #Liczenie średdniej
-            if L >= 3
-                push!(L_r, L)
-                push!(eta_r, eta)
-                push!(ln_eta_r, log(eta))
-                push!(PR_mean, mean(PR_all))
-                push!(IPR_mean, mean(IPR_all))
-                push!(R_values, R)
-            end
-        end
-        save_data(hcat(L_r, eta_r, ln_eta_r, PR_mean, R_values), "r_PR_mean_mix_GOE")
-        save_data(hcat(L_r, eta_r, ln_eta_r, IPR_mean, R_values), "r_PR_IPR_mean_mix_GOE")
-    end
-
-    # # zad 5
+    # # zad 4
     # R = 200 # Liczba realizacji
-    # # Rozmiary mmacierzy
-    # L_values = [20, 50, 75, 100, 200, 400, 800, 1000]
+    # #rozmiary macierzy
+    # #L_values = [20, 50, 100, 500, 1000]
+    # L_values = [5, 7, 10, 15, 20, 30, 50, 70, 100, 150, 200, 300, 400, 500, 700, 1000]
+    # #eta_values = [1e-6, 2e-6, 5e-6, 1e-5, 2e-5, 5e-5, 1e-4, 2e-4, 5e-4, 1e-3, 2e-3, 5e-3, 1e-2, 2e-2, 5e-2, 1e-1, 2e-1, 5e-1, 1.0]
+    # eta_values = [1.0]
 
-    # #do zapisó tablice
-    # L_results = Int[]
-    # S1_mean = Float64[]
-    # S2_mean = Float64[]
-    # R_results = Int[]
+    # # do zapisów tablice 
+    # L_r = Int[]
+    # eta_r = Float64[]
+    # ln_eta_r = Float64[]
+    # PR_mean = Float64[]
+    # IPR_mean = Float64[]
+    # R_values = Int[] 
 
     # for L in L_values
     #     println("\nObliczenia dla L = ", L)
-    #     S1_all = Float64[]
-    #     S2_all = Float64[]
+    #     for eta in eta_values
+    #         println("\nObliczenia dla eta = ", eta)
+    #         #ektory zbierające wyniki ze wszystkich wyloaowaych realizacji
+    #         PR_all = Float64[]
+    #         IPR_all = Float64[]
 
-    #     for realizacja in 1:R
-    #         H = gen_ham_GOE(L)
-    #         wynik = eigen(Symmetric(H))
-    #         wektory = wynik.vectors
+    #         for realizacja in 1:R
+    #             println("\nObliczenia dla R = ", realizacja)
+    #             H = gen_ham_GOE(L)
+    #             D = gen_ham_diagonalny(L)
+    #             M = (1-eta) * D + eta * H
+                
+    #             wynik = eigen(Symmetric(M))
+    #             E = wynik.values
+    #             sort!(E)
+    #             wektory = wynik.vectors
+    #             E = wybierz_widmo(E, 0.8) # Wybór środkowych 80% widma do statystyki poziomów
 
-    #         S1, S2 = gen_entropie(wektory, 0.8) # Liczenie entropii dla środkowych 80% widma
-    #         append!(S1_all, S1)
-    #         append!(S2_all, S2)
+    #             # Liczenie PR dla środkowych 80% widma
+    #             PR = gen_PR(wektory, 0.8)
+    #             IPR = 1.0 ./ PR
+    #             append!(PR_all, PR)
+    #             append!(IPR_all, IPR)
+    #         end
+
+    #         #Liczenie średdniej
+    #         if L >= 3
+    #             push!(L_r, L)
+    #             push!(eta_r, eta)
+    #             push!(ln_eta_r, log(eta))
+    #             push!(PR_mean, mean(PR_all))
+    #             push!(IPR_mean, mean(IPR_all))
+    #             push!(R_values, R)
+    #         end
     #     end
-
-    #     # Liczenie średni
-    #     push!(L_results, L)
-    #     push!(S1_mean, mean(S1_all))
-    #     push!(S2_mean, mean(S2_all))
-    #     push!(R_results, R)
-
-    #     save_data(hcat(L_results, S1_mean, S2_mean, R_results),"entropie_participacyjne_GOE")
+    #     save_data(hcat(L_r, eta_r, ln_eta_r, PR_mean, R_values), "r_PR_mean_mix_GOE")
+    #     save_data(hcat(L_r, eta_r, ln_eta_r, IPR_mean, R_values), "r_PR_IPR_mean_mix_GOE")
     # end
+
+    # zad 5
+    R = 200 # Liczba realizacji
+    # Rozmiary mmacierzy
+    L_values = [10, 16, 19, 23, 28, 35, 40, 50, 60, 75, 90, 105, 130, 155, 190, 225, 275, 330, 400, 480, 580, 700, 850, 1000]
+
+    #do zapisó tablice
+    L_results = Int[]
+    S1_mean = Float64[]
+    S2_mean = Float64[]
+    R_results = Int[]
+
+    for L in L_values
+        println("\nObliczenia dla L = ", L)
+        S1_all = Float64[]
+        S2_all = Float64[]
+
+        for realizacja in 1:R
+            println("\nObliczenia dla R = ", realizacja)
+            H = gen_ham_GOE(L)
+            wynik = eigen(Symmetric(H))
+            wektory = wynik.vectors
+
+            S1, S2 = gen_entropie(wektory, 0.8) # Liczenie entropii dla środkowych 80% widma
+            append!(S1_all, S1)
+            append!(S2_all, S2)
+        end
+
+        # Liczenie średni
+        push!(L_results, L)
+        push!(S1_mean, mean(S1_all))
+        push!(S2_mean, mean(S2_all))
+        push!(R_results, R)
+
+        save_data(hcat(L_results, S1_mean, S2_mean, R_results),"entropie_participacyjne_GOE")
+    end
 
 
     # # zad 6
     # R = 200 # Liczba realizacji
     # N_wektorow = 10
     # # Rozmiary macierzy
-    # # L_values = [16, 25, 49, 100, 169, 225, 484, 729, 1024]
-    # N_A = 10 # Wymiary podukładu A
-    # N_B_values = [10, 15, 20, 30, 40, 50, 75, 100] # Wymiary podukładu B
+    # L_values = [16, 25, 36, 49, 64, 81, 100, 121, 144, 169, 225, 289, 361, 484, 576, 729, 841, 1024]
+    # #N_A = 10 # Wymiary podukładu A
+    # #N_B_values = [10, 12, 14, 16, 18, 22, 25, 30, 34, 40, 46, 54, 63, 74, 86, 100] # Wymiary podukładu B
 
     # # do zapisu tablice
     # L_results = Int[]
@@ -423,12 +424,12 @@ function main()
     # R_results = Int[]
     # N_wektorow_results = Int[]
 
-    # for N_B in N_B_values
-    #     L = N_A * N_B # wymiar całego ukłądu
-    # #for L in L_values
+    # #for N_B in N_B_values
+    #     #L = N_A * N_B # wymiar całego ukłądu
+    # for L in L_values
     #     println("\nObliczenia dla L = ", L)
-    #     #N_A = isqrt(L) #Ten sam wymiar dla obu podukłądów
-    #     #N_B = isqrt(L)
+    #     N_A = isqrt(L) #Ten sam wymiar dla obu podukłądów
+    #     N_B = isqrt(L)
     #     S_ent_all = Float64[]
 
     #     vec_min = (L - N_wektorow) ÷ 2 + 1 # wybór wektorów N_wektorów własnych ze środka widma
@@ -472,8 +473,8 @@ function main()
     #     push!(R_results, R)
     #     push!(N_wektorow_results, N_wektorow)
 
-    #     #save_data(hcat(L_results, S_ent_mean, R_results, N_wektorow_results), "entropia_splatania_GOE")
-    #     save_data(hcat(L_results, S_ent_mean, R_results, N_wektorow_results), "entropia_splatania_GOE_N_A$(N_A)_const")
+    #     save_data(hcat(L_results, S_ent_mean, R_results, N_wektorow_results), "entropia_splatania_GOE")
+    #     #save_data(hcat(L_results, S_ent_mean, R_results, N_wektorow_results), "entropia_splatania_GOE_N_A$(N_A)_const")
     # end
 
 end

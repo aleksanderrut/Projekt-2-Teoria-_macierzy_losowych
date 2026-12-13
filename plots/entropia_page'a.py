@@ -19,13 +19,13 @@ FOLDER_WYKRESY.mkdir(parents=True, exist_ok=True)
 # =============================================================================
 
 # Wybór przypadku
-# MODE = "symmetric"     # N_A = N_B = sqrt(L)
+#MODE = "symmetric"     # N_A = N_B = sqrt(L)
 MODE = "constant"       # N_A = const, N_B zmienne
 
 N_A_CONST = 10
 
 # Zakres osi
-X_LIM = (80, 2000)
+X_LIM = (80, 1500)
 Y_LIM = None           # np. (1.5, 2.5), None = automatyczny
 
 # Liczba punktów krzywej analitycznej
@@ -122,7 +122,6 @@ ax.plot(
 # =============================================================================
 
 ax.set_xscale("log")
-ax.set_yscale("log")
 
 # Zakresy osi
 ax.set_xlim(X_LIM)
