@@ -29,7 +29,8 @@ data = data[np.isclose(data[:, 1], ETA)]
 
 # Odczyt kolumn
 L = data[:, 0]
-PR_mean = data[:, 4]
+PR_mean = data[:, 3]
+R = int(data[0, 4])
 
 # Przewidywanie analityczne
 L_teoria = np.geomspace(min(L), max(L), 1000)
@@ -51,7 +52,7 @@ ax.plot(
     "--",
     color="black",
     linewidth=1.5,
-    label=r"Przewidywanie analityczne: $\langle PR \rangle = \frac{L}{3}$"
+    label=r"Przewidywanie analityczne: $\langle PR \rangle \simeq \frac{L}{3}$"
 )
 
 # Skale logarytmiczne
@@ -71,7 +72,11 @@ if Y_LIM is not None:
 # Opisy wykresu
 ax.set_xlabel(r"$L$", fontsize=14)
 ax.set_ylabel(r"$\langle PR \rangle$", fontsize=14)
-ax.set_title("Participation ratio dla zespołu GOE", fontsize=15)
+
+ax.set_title(
+    rf"Participation ratio dla zespołu GOE; $\eta={ETA}$; $R={R}$",
+    fontsize=15
+)
 
 ax.grid(True, which="both", linestyle="--", alpha=0.3)
 ax.legend(fontsize=12)

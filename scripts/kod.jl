@@ -144,30 +144,30 @@ end
 
 ####################################################################################################################
 function main()
-    # zad 1
-    N_values = [100, 1000, 10000, 100000, 1000000]
-    bin_s = 0.05 # stała szerokość binu
-    bin_r = 0.01 # stała szerokość binu
-    bin_E = 1.0 # stała szerokość binu
+    # # zad 1
+    # N_values = [100, 1000, 10000, 100000, 1000000]
+    # bin_s = 0.05 # stała szerokość binu
+    # bin_r = 0.01 # stała szerokość binu
+    # bin_E = 1.0 # stała szerokość binu
 
-    for N in N_values
-        println("\nObliczenia dla N = ", N)
-        Random.seed!()
+    # for N in N_values
+    #     println("\nObliczenia dla N = ", N)
+    #     Random.seed!()
 
-        E = losuj_punkty(N, 0.0, 100.0) # Losowanie poziomów energetycznych
-        sort!(E) # Sortowanie poziomów w kolejności rosnącej
+    #     E = losuj_punkty(N, 0.0, 100.0) # Losowanie poziomów energetycznych
+    #     sort!(E) # Sortowanie poziomów w kolejności rosnącej
 
-        s = gen_s(E) # Obliczanie znormalizowanych odstępów
-        s ./= mean(s) # normalizazacja
-        r = gen_r(s) # Obliczanie gap ratio
+    #     s = gen_s(E) # Obliczanie znormalizowanych odstępów
+    #     s ./= mean(s) # normalizazacja
+    #     r = gen_r(s) # Obliczanie gap ratio
 
-        histogram_E = gen_histogram(E, bin_E)
-        save_data(histogram_E, "histogram_E_N$(N)_bin$(bin_E)")
-        histogram_s = gen_histogram(s, bin_s)
-        save_data(histogram_s, "histogram_s_N$(N)_bin$(bin_s)")
-        histogram_r = gen_histogram(r, bin_r)
-        save_data(histogram_r, "hist_histogram_uniform_N$(N)_bin$(bin_r)")
-    end
+    #     histogram_E = gen_histogram(E, bin_E)
+    #     save_data(histogram_E, "histogram_E_N$(N)_bin$(bin_E)")
+    #     histogram_s = gen_histogram(s, bin_s)
+    #     save_data(histogram_s, "histogram_s_N$(N)_bin$(bin_s)")
+    #     histogram_r = gen_histogram(r, bin_r)
+    #     save_data(histogram_r, "hist_histogram_uniform_N$(N)_bin$(bin_r)")
+    # end
 
     # # zad 1.5
     # N_values = [100, 1000, 10000, 100000, 1000000, 10000000]
@@ -316,62 +316,62 @@ function main()
     #     save_data(hcat(L_r, eta_r, ln_eta_r, r_mean, R_values), "r_mean_mix_GOE")
     # end
 
-    # # zad 4
-    # R = 100 # Liczba realizacji
-    # #rozmiary macierzy
-    # L_values = [20, 50, 100, 500, 1000]
-    # # L_values = [5, 7, 10, 15, 20, 30, 50, 70, 100, 150, 200, 300, 400, 500, 700, 1000]
-    # eta_values = [1e-6, 2e-6, 5e-6, 1e-5, 2e-5, 5e-5, 1e-4, 2e-4, 5e-4, 1e-3, 2e-3, 5e-3, 1e-2, 2e-2, 5e-2, 1e-1, 2e-1, 5e-1, 1.0]
-    # #eta_values = [1.0]
+    # zad 4
+    R = 200 # Liczba realizacji
+    #rozmiary macierzy
+    #L_values = [20, 50, 100, 500, 1000]
+    L_values = [5, 7, 10, 15, 20, 30, 50, 70, 100, 150, 200, 300, 400, 500, 700, 1000]
+    #eta_values = [1e-6, 2e-6, 5e-6, 1e-5, 2e-5, 5e-5, 1e-4, 2e-4, 5e-4, 1e-3, 2e-3, 5e-3, 1e-2, 2e-2, 5e-2, 1e-1, 2e-1, 5e-1, 1.0]
+    eta_values = [1.0]
 
-    # # do zapisów tablice 
-    # L_r = Int[]
-    # eta_r = Float64[]
-    # ln_eta_r = Float64[]
-    # PR_mean = Float64[]
-    # IPR_mean = Float64[]
-    # R_values = Int[] 
+    # do zapisów tablice 
+    L_r = Int[]
+    eta_r = Float64[]
+    ln_eta_r = Float64[]
+    PR_mean = Float64[]
+    IPR_mean = Float64[]
+    R_values = Int[] 
 
-    # for L in L_values
-    #     println("\nObliczenia dla L = ", L)
-    #     for eta in eta_values
-    #         println("\nObliczenia dla eta = ", eta)
-    #         #ektory zbierające wyniki ze wszystkich wyloaowaych realizacji
-    #         PR_all = Float64[]
-    #         IPR_all = Float64[]
+    for L in L_values
+        println("\nObliczenia dla L = ", L)
+        for eta in eta_values
+            println("\nObliczenia dla eta = ", eta)
+            #ektory zbierające wyniki ze wszystkich wyloaowaych realizacji
+            PR_all = Float64[]
+            IPR_all = Float64[]
 
-    #         for realizacja in 1:R
-    #             println("\nObliczenia dla R = ", realizacja)
-    #             H = gen_ham_GOE(L)
-    #             D = gen_ham_diagonalny(L)
-    #             M = (1-eta) * D + eta * H
+            for realizacja in 1:R
+                println("\nObliczenia dla R = ", realizacja)
+                H = gen_ham_GOE(L)
+                D = gen_ham_diagonalny(L)
+                M = (1-eta) * D + eta * H
                 
-    #             wynik = eigen(Symmetric(M))
-    #             E = wynik.values
-    #             sort!(E)
-    #             wektory = wynik.vectors
-    #             E = wybierz_widmo(E, 0.8) # Wybór środkowych 80% widma do statystyki poziomów
+                wynik = eigen(Symmetric(M))
+                E = wynik.values
+                sort!(E)
+                wektory = wynik.vectors
+                E = wybierz_widmo(E, 0.8) # Wybór środkowych 80% widma do statystyki poziomów
 
-    #             # Liczenie PR dla środkowych 80% widma
-    #             PR = gen_PR(wektory, 0.8)
-    #             IPR = 1.0 ./ PR
-    #             append!(PR_all, PR)
-    #             append!(IPR_all, IPR)
-    #         end
+                # Liczenie PR dla środkowych 80% widma
+                PR = gen_PR(wektory, 0.8)
+                IPR = 1.0 ./ PR
+                append!(PR_all, PR)
+                append!(IPR_all, IPR)
+            end
 
-    #         #Liczenie średdniej
-    #         if L >= 3
-    #             push!(L_r, L)
-    #             push!(eta_r, eta)
-    #             push!(ln_eta_r, log(eta))
-    #             push!(PR_mean, mean(PR_all))
-    #             push!(IPR_mean, mean(IPR_all))
-    #             push!(R_values, R)
-    #         end
-    #     end
-    #     save_data(hcat(L_r, eta_r, ln_eta_r, PR_mean, R_values), "r_PR_mean_mix_GOE")
-    #     save_data(hcat(L_r, eta_r, ln_eta_r, IPR_mean, R_values), "r_PR_IPR_mean_mix_GOE")
-    # end
+            #Liczenie średdniej
+            if L >= 3
+                push!(L_r, L)
+                push!(eta_r, eta)
+                push!(ln_eta_r, log(eta))
+                push!(PR_mean, mean(PR_all))
+                push!(IPR_mean, mean(IPR_all))
+                push!(R_values, R)
+            end
+        end
+        save_data(hcat(L_r, eta_r, ln_eta_r, PR_mean, R_values), "r_PR_mean_mix_GOE")
+        save_data(hcat(L_r, eta_r, ln_eta_r, IPR_mean, R_values), "r_PR_IPR_mean_mix_GOE")
+    end
 
     # # zad 5
     # R = 200 # Liczba realizacji
