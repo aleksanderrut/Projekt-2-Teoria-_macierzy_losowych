@@ -80,15 +80,56 @@ function gen_ham_diagonalny(L::Int)
 end
 
 # Wybór środkowych 85% widma energetycznego
-function wybierz_widmo(E)
+function wybierz_widmo(E, fraction::Real)
     L = length(E)
     if L == 2
         return E
     end
-    N_srodek = max(3, floor(Int, 0.85 * L))
+    N_srodek = max(3, floor(Int, fraction * L))
     i_min = (L - N_srodek) ÷ 2 + 1
     i_max = i_min + N_srodek - 1
     return E[i_min:i_max]
+end
+
+# Liczenie PR dla środkowych 80% widma
+function gen_PR(eigenvectors, fraction::Real)
+    L = size(eigenvectors, 2)
+
+    indeksy = wybierz_widmo(1:L, fraction) # Wybór środkowej części widma 80% tak wczesniej 
+    eigenvectors_srodek = eigenvectors[:, indeksy]
+
+    IPR = vec(sum(abs2.(eigenvectors_srodek).^2, dims=1)) # Liczenie IPR
+    PR = 1.0 ./ IPR # LLiczenie PR
+    return PR
+end
+
+# Liczenie entropii Shannona i Renyiego rzędu 2
+function gen_entropie(eigenvectors, fraction::Real)
+    L = size(eigenvectors, 2)
+
+    indeksy = wybierz_widmo(1:L, fraction) # Wybór środkowych części widma, tak jak wczesniej
+    eigenvectors_srodek = eigenvectors[:, indeksy]
+    p = abs2.(eigenvectors_srodek)
+
+    # Entropia Shannona S1
+    S1 = zeros(Float64, size(p, 2))
+    tol = 1e-14
+    for j in axes(p, 2)
+        p_j = p[:, j]
+        # Zerowanie bardzo małych prawdopodobieństw ze wzgledu na log
+        for i in eachindex(p_j)
+            if p_j[i] < tol
+                p_j[i] = 0.0
+            end
+        end
+        S1[j] = -sum(x * log(x) for x in p_j if x > 0)
+    end
+
+    # Entropia Renyiego rzędu 2 S2
+    PR = gen_PR(eigenvectors, fraction)
+    S2 = log.(PR)
+
+    return S1, S2
 end
 
 # Zapis do pliku .data
@@ -103,27 +144,30 @@ end
 
 ####################################################################################################################
 function main()
-    # # zad 1
-    # N_values = [100, 1000, 10000, 100000, 1000000]
-    # bin_s = 0.05 # stała szerokość binu
-    # bin_r = 0.01 # stała szerokość binu
+    # zad 1
+    N_values = [100, 1000, 10000, 100000, 1000000]
+    bin_s = 0.05 # stała szerokość binu
+    bin_r = 0.01 # stała szerokość binu
+    bin_E = 1.0 # stała szerokość binu
 
-    # for N in N_values
-    #     println("\nObliczenia dla N = ", N)
-    #     Random.seed!()
+    for N in N_values
+        println("\nObliczenia dla N = ", N)
+        Random.seed!()
 
-    #     E = losuj_punkty(N, 0.0, 100.0) # Losowanie poziomów energetycznych
-    #     sort!(E) # Sortowanie poziomów w kolejności rosnącej
+        E = losuj_punkty(N, 0.0, 100.0) # Losowanie poziomów energetycznych
+        sort!(E) # Sortowanie poziomów w kolejności rosnącej
 
-    #     s = gen_s(E) # Obliczanie znormalizowanych odstępów
-    #     s ./= mean(s) # normalizazacja
-    #     r = gen_r(s) # Obliczanie gap ratio
+        s = gen_s(E) # Obliczanie znormalizowanych odstępów
+        s ./= mean(s) # normalizazacja
+        r = gen_r(s) # Obliczanie gap ratio
 
-    #     histogram_s = gen_histogram(s, bin_s)
-    #     save_data(histogram_s, "histogram_s_N$(N)_bin$(bin_s)")
-    #     histogram_r = gen_histogram(r, bin_r)
-    #     save_data(histogram_r, "hist_histogram_uniform_N$(N)_bin$(bin_r)")
-    # end
+        histogram_E = gen_histogram(E, bin_E)
+        save_data(histogram_E, "histogram_E_N$(N)_bin$(bin_E)")
+        histogram_s = gen_histogram(s, bin_s)
+        save_data(histogram_s, "histogram_s_N$(N)_bin$(bin_s)")
+        histogram_r = gen_histogram(r, bin_r)
+        save_data(histogram_r, "hist_histogram_uniform_N$(N)_bin$(bin_r)")
+    end
 
     # # zad 1.5
     # N_values = [100, 1000, 10000, 100000, 1000000, 10000000]
@@ -271,5 +315,166 @@ function main()
     #     end
     #     save_data(hcat(L_r, eta_r, ln_eta_r, r_mean, R_values), "r_mean_mix_GOE")
     # end
+
+    # # zad 4
+    # R = 100 # Liczba realizacji
+    # #rozmiary macierzy
+    # L_values = [20, 50, 100, 500, 1000]
+    # # L_values = [5, 7, 10, 15, 20, 30, 50, 70, 100, 150, 200, 300, 400, 500, 700, 1000]
+    # eta_values = [1e-6, 2e-6, 5e-6, 1e-5, 2e-5, 5e-5, 1e-4, 2e-4, 5e-4, 1e-3, 2e-3, 5e-3, 1e-2, 2e-2, 5e-2, 1e-1, 2e-1, 5e-1, 1.0]
+    # #eta_values = [1.0]
+
+    # # do zapisów tablice 
+    # L_r = Int[]
+    # eta_r = Float64[]
+    # ln_eta_r = Float64[]
+    # PR_mean = Float64[]
+    # IPR_mean = Float64[]
+    # R_values = Int[] 
+
+    # for L in L_values
+    #     println("\nObliczenia dla L = ", L)
+    #     for eta in eta_values
+    #         println("\nObliczenia dla eta = ", eta)
+    #         #ektory zbierające wyniki ze wszystkich wyloaowaych realizacji
+    #         PR_all = Float64[]
+    #         IPR_all = Float64[]
+
+    #         for realizacja in 1:R
+    #             println("\nObliczenia dla R = ", realizacja)
+    #             H = gen_ham_GOE(L)
+    #             D = gen_ham_diagonalny(L)
+    #             M = (1-eta) * D + eta * H
+                
+    #             wynik = eigen(Symmetric(M))
+    #             E = wynik.values
+    #             sort!(E)
+    #             wektory = wynik.vectors
+    #             E = wybierz_widmo(E, 0.8) # Wybór środkowych 80% widma do statystyki poziomów
+
+    #             # Liczenie PR dla środkowych 80% widma
+    #             PR = gen_PR(wektory, 0.8)
+    #             IPR = 1.0 ./ PR
+    #             append!(PR_all, PR)
+    #             append!(IPR_all, IPR)
+    #         end
+
+    #         #Liczenie średdniej
+    #         if L >= 3
+    #             push!(L_r, L)
+    #             push!(eta_r, eta)
+    #             push!(ln_eta_r, log(eta))
+    #             push!(PR_mean, mean(PR_all))
+    #             push!(IPR_mean, mean(IPR_all))
+    #             push!(R_values, R)
+    #         end
+    #     end
+    #     save_data(hcat(L_r, eta_r, ln_eta_r, PR_mean, R_values), "r_PR_mean_mix_GOE")
+    #     save_data(hcat(L_r, eta_r, ln_eta_r, IPR_mean, R_values), "r_PR_IPR_mean_mix_GOE")
+    # end
+
+    # # zad 5
+    # R = 200 # Liczba realizacji
+    # # Rozmiary mmacierzy
+    # L_values = [20, 50, 75, 100, 200, 400, 800, 1000]
+
+    # #do zapisó tablice
+    # L_results = Int[]
+    # S1_mean = Float64[]
+    # S2_mean = Float64[]
+    # R_results = Int[]
+
+    # for L in L_values
+    #     println("\nObliczenia dla L = ", L)
+    #     S1_all = Float64[]
+    #     S2_all = Float64[]
+
+    #     for realizacja in 1:R
+    #         H = gen_ham_GOE(L)
+    #         wynik = eigen(Symmetric(H))
+    #         wektory = wynik.vectors
+
+    #         S1, S2 = gen_entropie(wektory, 0.8) # Liczenie entropii dla środkowych 80% widma
+    #         append!(S1_all, S1)
+    #         append!(S2_all, S2)
+    #     end
+
+    #     # Liczenie średni
+    #     push!(L_results, L)
+    #     push!(S1_mean, mean(S1_all))
+    #     push!(S2_mean, mean(S2_all))
+    #     push!(R_results, R)
+
+    #     save_data(hcat(L_results, S1_mean, S2_mean, R_results),"entropie_participacyjne_GOE")
+    # end
+
+
+    # # zad 6
+    # R = 200 # Liczba realizacji
+    # N_wektorow = 10
+    # # Rozmiary macierzy
+    # # L_values = [16, 25, 49, 100, 169, 225, 484, 729, 1024]
+    # N_A = 10 # Wymiary podukładu A
+    # N_B_values = [10, 15, 20, 30, 40, 50, 75, 100] # Wymiary podukładu B
+
+    # # do zapisu tablice
+    # L_results = Int[]
+    # S_ent_mean = Float64[]
+    # R_results = Int[]
+    # N_wektorow_results = Int[]
+
+    # for N_B in N_B_values
+    #     L = N_A * N_B # wymiar całego ukłądu
+    # #for L in L_values
+    #     println("\nObliczenia dla L = ", L)
+    #     #N_A = isqrt(L) #Ten sam wymiar dla obu podukłądów
+    #     #N_B = isqrt(L)
+    #     S_ent_all = Float64[]
+
+    #     vec_min = (L - N_wektorow) ÷ 2 + 1 # wybór wektorów N_wektorów własnych ze środka widma
+    #     vec_max = vec_min + N_wektorow - 1
+
+    #     for realizacja in 1:R
+    #         println("\nObliczenia dla R = ", realizacja)
+    #         H = gen_ham_GOE(L)
+    #         wynik = eigen(Symmetric(H))
+    #         wektory = wynik.vectors
+
+    #         # Pętla po wektorach własnych ze środka widma
+    #         for i in vec_min:vec_max
+    #             v = wektory[:, i]
+    #             # Konstrukcja macierzy współczynników C
+    #             C = zeros(Float64, N_A, N_B)
+    #             for a in 1:N_A
+    #                 for b in 1:N_B
+    #                     C[a, b] = v[(a - 1) * N_B + b]
+    #                 end
+    #             end
+
+    #             # Konstrukcja zredukowanej macierzy gęstości i wyznaczenie jej warotści wałsnych
+    #             rho_A = C * C'
+    #             p = eigvals(Symmetric(rho_A))
+
+    #             # Liczenie entropii splątania
+    #             S_ent = 0.0
+    #             for k in eachindex(p)
+    #                 if p[k] > 1e-14 # zera pomijamy albo bliskie zeru
+    #                     S_ent -= p[k] * log(p[k])
+    #                 end
+    #             end
+    #             push!(S_ent_all, S_ent)
+    #         end
+    #     end
+
+    #     # Liczenie średnich
+    #     push!(L_results, L)
+    #     push!(S_ent_mean, mean(S_ent_all))
+    #     push!(R_results, R)
+    #     push!(N_wektorow_results, N_wektorow)
+
+    #     #save_data(hcat(L_results, S_ent_mean, R_results, N_wektorow_results), "entropia_splatania_GOE")
+    #     save_data(hcat(L_results, S_ent_mean, R_results, N_wektorow_results), "entropia_splatania_GOE_N_A$(N_A)_const")
+    # end
+
 end
 main()
